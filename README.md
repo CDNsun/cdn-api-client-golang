@@ -1,57 +1,84 @@
-# Client for CDNsun CDN API
+# CDNsun CDN API client for Go
 
-SYSTEM REQUIREMENTS
+A Go client for the CDNsun CDN API.
 
-* Go >= 1.6
+## Requirements
 
-CDN API DOCUMENTATION
+Go 1.26.12 or later. No external dependencies.
 
-https://cdnsun.com/knowledgebase/api
+## Installation
 
-BUILD
+Run this command in your application's module directory:
 
-To build the **test.go** source code go to the directory containing it and run the following command:
-```  
-go build
+```sh
+go get github.com/CDNsun/cdn-api-client-golang/v2
 ```
 
-CLIENT USAGE
+## Authentication
 
-* Initialize the client
+Set `CDNSUN_USERNAME` and `CDNSUN_PASSWORD` to your [CDN API credentials](https://cdnsun.com/knowledgebase/api/creating-and-accessing-a-cdn-api), not your dashboard login.
+
+## Usage
+
+Call `Get`, `Post`, `Put` or `Delete` with a relative path and data. Pass `nil` for no data. Each call returns the complete decoded JSON response as `any` and an `error`. JSON numbers are decoded as `json.Number`.
+
+### Get CDN service reports
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/CDNsun/cdn-api-client-golang/v2"
+)
+
+func main() {
+	client, err := cdnsun.NewCdnApiClient(os.Getenv("CDNSUN_USERNAME"), os.Getenv("CDNSUN_PASSWORD"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	report, err := client.Get("cdns/123/reports", map[string]any{"type": "GB", "period": "24h"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(report)
+}
 ```
-import "cdnsun"
 
-apiClient, err := cdnsun.New('YOUR_API_USERNAME', 'YOUR_API_PASSWORD')
+Replace `123` with your CDN service ID.
 
+### Purge CDN service content
+
+Use the same client to remove files from the CDN cache:
+
+```go
+_, err = client.Post("cdns/123/purge", map[string]any{
+	"purge_paths": []string{"/images/image1.jpg", "/images/image2.jpg"},
+})
+if err != nil {
+	log.Fatal(err)
+}
 ```
 
-* Get CDN service reports (https://cdnsun.com/knowledgebase/api/documentation/res/cdn/act/reports)
-```
-  result, err := apiClient.Get(&cdnsun.Options{
-    Url: "cdns",
-  })
+## Error handling
 
-```
-* Purge CDN service content (https://cdnsun.com/knowledgebase/api/documentation/res/cdn/act/purge)
+The client returns an error if the request fails. An `*cdnsun.APIError` includes the error message, HTTP status code and JSON response body, if available.
 
-```
-result, err = apiClient.Post(&cdnsun.Options{
-    Url: "cdns/" + ID + "/purge",
-    Data: map[string]interface{}{
-      "purge_paths": []string{
-        "/path1.img",
-        "/path2.img",
-      },
-    },
-  })
-
+```go
+response, err := client.Get("cdns/123", nil)
+if apiErr, ok := err.(*cdnsun.APIError); ok {
+	fmt.Fprintf(os.Stderr, "HTTP %d: %s\n", apiErr.Status, apiErr.Message)
+} else if err != nil {
+	fmt.Fprintln(os.Stderr, err)
+} else {
+	fmt.Println(response)
+}
 ```
 
-NOTES
+## API documentation
 
-* The ID stands for a CDN service ID, it is an integer number, eg. 123, to find your CDN service ID please visit the Services/How-To (https://cdnsun.com/cdn/how-to) page in the CDNsun CDN dashboard.
-
-CONTACT
-
-* W: https://cdnsun.com
-* E: info@cdnsun.com  
+[CDNsun CDN API documentation](https://cdnsun.com/knowledgebase/api/documentation)
